@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KernelForge</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <button id="hamburger" class="icon-btn" aria-label="Open navigation menu" aria-expanded="false" aria-controls="drawer">☰</button>
+  <button id="backBtn" class="btn ghost small" aria-label="Go back to the previous view" disabled>← Back</button>
+  <img src="icon-192.png" alt="" class="logo">
+  <div class="titles"><h1>KernelForge</h1><p id="subtitle">Ubuntu kernel inspector by A.R.J</p></div>
+  <div class="top-actions">
+    <button id="refreshBtn" class="btn ghost">Refresh</button>
+    <span id="liveDot" class="live" role="status" aria-label="Kernel data loaded"></span>
+  </div>
+</header>
+
+<nav id="drawer" class="drawer" aria-label="Main navigation" hidden>
+  <div class="drawer-head"><span>KernelForge</span>
+    <button id="drawerClose" class="icon-btn" aria-label="Close navigation menu">✕</button></div>
+  <button class="nav-item" data-view="overview">Overview</button>
+  <button class="nav-item" data-view="kernels">Installed Kernels</button>
+  <button class="nav-item" data-view="modules">Loaded Modules</button>
+  <button class="nav-item" data-view="tuning">Tuning Values</button>
+  <button class="nav-item" data-view="log">Kernel Log</button>
+  <button class="nav-item" data-view="cleanup">Cleanup Guidance</button>
+  <button class="nav-item" data-view="guide">Guide</button>
+  <button class="nav-item" data-view="settings">Settings</button>
+  <button class="nav-item" data-view="pro">Pro &amp; Sponsor</button>
+  <p class="drawer-foot">FORGE · A.R.J<br><span id="sourceNote">Read-only. Nothing is changed.</span></p>
+</nav>
+<div id="scrim" class="scrim" hidden></div>
+
+<main id="main" tabindex="-1">
+  <section id="view-overview" class="view">
+    <div class="cards" id="statCards"></div>
+    <div class="panel">
+      <div class="panel-head"><h2>Running kernel</h2>
+        <div class="row-gap">
+          <button class="btn ghost small" id="exportText">Export report (text)</button>
+          <button class="btn ghost small" id="exportJson">Export report (JSON)</button>
+        </div></div>
+      <div id="runningBody"><p class="muted">Loading…</p></div>
+    </div>
+    <div class="grid2">
+      <div class="panel"><h2>Installed kernels</h2><div id="kernelSummary"><p class="muted">Loading…</p></div>
+        <button class="btn ghost small" data-goto="kernels">All installed kernels</button></div>
+      <div class="panel"><h2>Cleanup at a glance</h2><div id="cleanupSummary"><p class="muted">Loading…</p></div>
+        <button class="btn ghost small" data-goto="cleanup">Cleanup guidance</button></div>
+    </div>
+    <p class="muted small" id="sysLine"></p>
+  </section>
+
+  <section id="view-kernels" class="view" hidden>
+    <div class="panel">
+      <div class="panel-head"><h2>Installed kernels in /boot</h2>
+        <span class="muted" id="kernelCount"></span></div>
+      <div id="kernelList"><p class="muted">Loading…</p></div>
+      <p class="muted small">The running kernel is marked. Sizes are the files in /boot only;
+        matching module files under /lib/modules are not counted. KernelForge never deletes kernels.</p>
+    </div>
+    <div class="panel" id="otherBootPanel">
+      <h2>Other files in /boot</h2>
+      <div id="otherBootList"><p class="muted">Loading…</p></div>
+    </div>
+  </section>
+
+  <section id="view-modules" class="view" hidden>
+    <div class="panel">
+      <div class="panel-head"><h2>Loaded kernel modules</h2>
+        <span class="muted" id="moduleCount"></span></div>
+      <div class="row-gap wrap">
+        <input id="moduleSearch" type="search" placeholder="Search module name or user" aria-label="Search loaded modules">
+        <button class="btn ghost small" id="refreshModules">Refresh now</button>
+      </div>
+      <div id="moduleNote"></div>
+      <div class="table-wrap"><table id="moduleTable">
+        <thead><tr><th>Module</th><th>Size</th><th>Used by count</th><th>Used by</th></tr></thead>
+        <tbody id="moduleBody"></tbody>
+      </table></div>
+      <p class="muted small">Read-only list from lsmod or /proc/modules. KernelForge never loads or removes modules.</p>
+    </div>
+  </section>
+
+  <section id="view-tuning" class="view" hidden>
+    <div class="panel">
+      <div class="panel-head"><h2>Curated tuning values (sysctl, read-only)</h2>
+        <span class="muted" id="sysctlCount"></span></div>
+      <div class="row-gap wrap">
+        <input id="sysctlSearch" type="search" placeholder="Search setting, for example swappiness" aria-label="Search tuning values">
+      </div>
+      <div id="sysctlList"><p class="muted">Loading…</p></div>
+      <p class="muted small">Values are read from /proc/sys and explained in plain English.
+        KernelForge never writes sysctl values; changing them is a deliberate administrator action outside this app.</p>
+    </div>
+  </section>
+
+  <section id="view-log" class="view" hidden>
+    <div class="panel"><h2>Kernel log (dmesg)</h2>
+      <div id="dmesgBody"><p class="muted">Loading…</p></div>
+      <div class="row-gap wrap">
+        <button class="btn ghost small" id="copyDmesg">Copy manual dmesg command</button>
+      </div>
+      <p class="muted small">KernelForge never runs sudo and never asks for your password.
+        If the log is restricted, the copied command is for you to run yourself in a terminal.</p>
+    </div>
+  </section>
+
+  <section id="view-cleanup" class="view" hidden>
+    <div class="panel"><h2>Old-kernel cleanup guidance</h2>
+      <div id="cleanupBody"><p class="muted">Loading…</p></div>
+      <h3 class="subhead">Package-manager preview (copy only)</h3>
+      <pre id="aptPreview" class="code-block" aria-label="Copy-only apt autoremove preview text"></pre>
+      <div class="row-gap wrap">
+        <button class="btn primary" id="copyApt">Copy preview text</button>
+      </div>
+      <p class="muted small">This is read-only analysis. KernelForge never deletes kernels and never runs
+        these commands. Always preview with the dry run first, and keep the running kernel plus one fallback.</p>
+    </div>
+  </section>
+
+  <section id="view-guide" class="view" hidden>
+    <div class="panel"><h2>Guide</h2><div id="guideBody"></div></div>
+  </section>
+
+  <section id="view-settings" class="view" hidden>
+    <div class="panel"><h2>Settings</h2>
+      <label class="check block"><input type="checkbox" id="optMotion"> Reduce motion</label>
+      <label class="check block"><input type="checkbox" id="optOtherBoot"> Show other files in /boot</label>
+      <p class="muted small">Settings are stored only on this device. KernelForge is fully offline:
+        it sends no data over the network and changes no kernel, module, or tuning setting.</p>
+      <button class="btn primary" id="saveSettings">Save settings</button>
+      <span id="settingsMsg" role="status"></span></div>
+  </section>
+
+  <section id="view-pro" class="view" hidden>
+    <div class="panel"><h2>Pro &amp; Sponsor</h2>
+      <p>KernelForge is fully usable in this release. A Pro tier and sponsorship path are planned
+        architecture only: there is no checkout, no wallet address, and nothing to pay here yet.</p>
+      <p class="muted">When A.R.J publishes official Pro or sponsor details, they will appear in an
+        update and in the project repository. Do not send payment to any address claiming to
+        represent KernelForge unless it is published there.</p>
+      <button class="btn ghost" id="githubBtn">Open A.R.J on GitHub</button></div>
+  </section>
+</main>
+
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script src="guide.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
