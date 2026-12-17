@@ -50,14 +50,17 @@ const SENSITIVE_CMDLINE = /^(password|passwd|token|secret|key|api[-_]?key|auth|c
 function sanitizeCmdline(text) {
   const raw = String(text == null ? '' : text).replace(/\0/g, ' ')
     .replace(/[\x01-\x1f\x7f]/g, ' ').trim().slice(0, 4096);
-  if (!raw) return { text: '', tokens: [], redacted: 0 };
+  if (!raw) return { text: '', tokens: [], redacted: 0, truncated: false };
   let redacted = 0;
-  const tokens = raw.split(/\s+/).filter(Boolean).slice(0, 128).map(tok => {
+  const allTokens = raw.split(/\s+/).filter(Boolean);
+  const tokens = allTokens.slice(0, 128).map(tok => {
     const t = tok.slice(0, 256);
     if (SENSITIVE_CMDLINE.test(t)) { redacted++; return t.split('=')[0] + '=[redacted]'; }
     return t;
   });
-  return { text: tokens.join(' '), tokens, redacted };
+  return { text: tokens.join(' '), tokens, redacted,
+    truncated: allTokens.length > 128 || String(text || '').length > 4096,
+    totalTokens: allTokens.length };
 }
 function isKernelRelease(s) {
   return typeof s === 'string' && /^[A-Za-z0-9][A-Za-z0-9.+_-]{0,119}$/.test(s) && !s.includes('..');
@@ -101,6 +104,7 @@ function compareKernelVersion(a, b) {
 /* Groups classified /boot entries (with size/mtime/isSymlink) by version. */
 function groupInstalledKernels(entries, runningRelease) {
   const byVersion = new Map(); const other = [];
+  const entriesTruncated = (entries || []).length > 1024;
   for (const e of (entries || []).slice(0, 1024)) {
     if (!e || !e.name) continue;
     if (!e.version) { other.push(e); continue; }
@@ -119,7 +123,8 @@ function groupInstalledKernels(entries, runningRelease) {
   const kernels = [...byVersion.values()]
     .sort((a, b) => compareKernelVersion(b.version, a.version));
   for (const k of kernels) k.files.sort((a, b) => a.name.localeCompare(b.name));
-  return { kernels, other: other.slice(0, 128),
+  return { kernels, entriesTruncated, other: other.slice(0, 128), otherTruncated: other.length > 128,
+    otherTotal: other.length,
     bootBytes: kernels.reduce((a, k) => a + k.totalBytes, 0) +
       other.reduce((a, e) => a + (Number.isFinite(e.size) && e.size > 0 ? e.size : 0), 0) };
 }
@@ -127,7 +132,7 @@ function groupInstalledKernels(entries, runningRelease) {
 /* ---------- Loaded modules (lsmod / /proc/modules) ---------- */
 const MODULE_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
 function parseLsmod(text) {
-  const rows = [];
+  const rows = []; let total = 0;
   for (const line of String(text || '').split('\n')) {
     const p = line.trim().split(/\s+/);
     if (p.length < 3 || p[0] === 'Module' || !MODULE_RE.test(p[0])) continue;
@@ -137,14 +142,15 @@ function parseLsmod(text) {
     if (p[3] && p[3] !== '-') {
       usedBy = p[3].split(',').map(s => s.trim()).filter(s => MODULE_RE.test(s)).slice(0, 64);
     }
-    rows.push({ name: p[0], size, usedCount, usedBy });
-    if (rows.length >= 8192) break;
+    total++;
+    if (rows.length < 8192) rows.push({ name: p[0], size, usedCount, usedBy });
   }
+  rows.truncated = total > rows.length; rows.total = total;
   return rows;
 }
 /* /proc/modules: name size refcount deps state address (deps comma list or '-'). */
 function parseProcModules(text) {
-  const rows = [];
+  const rows = []; let total = 0;
   for (const line of String(text || '').split('\n')) {
     const p = line.trim().split(/\s+/);
     if (p.length < 5 || !MODULE_RE.test(p[0])) continue;
@@ -152,10 +158,11 @@ function parseProcModules(text) {
     if (!Number.isInteger(size) || size < 0 || !Number.isInteger(usedCount) || usedCount < 0) continue;
     const usedBy = p[3] === '-' ? [] :
       p[3].split(',').map(s => s.trim()).filter(s => MODULE_RE.test(s)).slice(0, 64);
-    rows.push({ name: p[0], size, usedCount, usedBy,
+    total++;
+    if (rows.length < 8192) rows.push({ name: p[0], size, usedCount, usedBy,
       state: cleanText(p[4], 24).toLowerCase() });
-    if (rows.length >= 8192) break;
   }
+  rows.truncated = total > rows.length; rows.total = total;
   return rows;
 }
 function summarizeModules(rows) {
@@ -366,7 +373,21 @@ function buildReportText(report) {
   return lines.join('\n') + '\n';
 }
 
-module.exports = { clamp, cleanText, escapeHtml, formatBytes,
+/* Resolve ".." lexically before deciding: a path that merely passes
+   through a normal folder on its way into /proc, /sys, or /dev is still
+   a system path. Callers additionally realpath the parent folder so a
+   symlinked folder cannot smuggle the write into a system tree. */
+function isForbiddenSystemPath(p) {
+  if (typeof p !== 'string' || !p.startsWith('/')) return true;
+  const parts = [];
+  for (const seg of p.split('/')) {
+    if (!seg || seg === '.') continue;
+    if (seg === '..') parts.pop(); else parts.push(seg);
+  }
+  return ['proc', 'sys', 'dev'].includes(parts[0]);
+}
+
+module.exports = { isForbiddenSystemPath, clamp, cleanText, escapeHtml, formatBytes,
   parseUname, parseProcVersion, sanitizeCmdline, isKernelRelease,
   classifyBootFile, compareKernelVersion, groupInstalledKernels,
   parseLsmod, parseProcModules, summarizeModules, validateSearchQuery, filterModules,

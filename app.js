@@ -98,7 +98,9 @@ function renderSnap(s) {
         ? tokens.map(t => `<span class="pill mono">${esc(t)}</span>`).join(' ')
         : '<span class="muted">none reported</span>'}
         ${s.cmdline && s.cmdline.redacted
-          ? `<div class="muted small">${s.cmdline.redacted} sensitive-looking value(s) redacted.</div>` : ''}</dd>
+          ? `<div class="muted small">${s.cmdline.redacted} sensitive-looking value(s) redacted.</div>` : ''}
+        ${s.cmdline && s.cmdline.truncated
+          ? '<div class="muted small">Boot parameters truncated for display.</div>' : ''}</dd>
     </dl>`;
   $('kernelSummary').innerHTML = (s.kernels || []).slice(0, 6).map(k =>
     `<div class="list-row"><div class="grow"><strong class="addr">${esc(k.version)}</strong>
@@ -147,7 +149,9 @@ function renderModules(s) {
   const rows = (mods.rows || []).filter(r => !q ||
     r.name.toLowerCase().includes(q) ||
     (r.usedBy || []).some(u => u.toLowerCase().includes(q)));
-  $('moduleCount').textContent = `${rows.length} of ${mods.count} loaded · source: ${mods.source}`;
+  $('moduleCount').textContent = `${rows.length} of ${mods.count} loaded · source: ${mods.source}` +
+    (mods.truncated ? ` · list truncated from ${mods.total}` : '') +
+    (rows.length > 1000 ? ' · showing first 1000 rows (refine search)' : '');
   $('moduleNote').innerHTML = mods.note ? `<p class="muted">${esc(mods.note)}</p>` : '';
   $('moduleBody').innerHTML = rows.slice(0, 1000).map(r => `<tr>
       <td class="addr"><strong>${esc(r.name)}</strong></td>
@@ -251,3 +255,14 @@ $('saveSettings').addEventListener('click', async () => {
   document.querySelector('[data-view="overview"]').classList.add('active');
   await refresh();
 })();
+
+/* Back/close law (2026-12-17): report unsaved/running state to the
+   main process, which asks Stay/Exit before the window closes. */
+window.__arjCloseState = () => {
+  const details = [];
+  if (busy) details.push('A kernel information refresh is still running and will be stopped.');
+  if ($('optMotion').checked !== !!settings.reducedMotion ||
+      $('optOtherBoot').checked !== !!settings.showOtherBootFiles)
+    details.push('Settings changes have not been saved.');
+  return { dirty: details.length > 0 && !busy, running: busy, detail: details.join(' ') };
+};

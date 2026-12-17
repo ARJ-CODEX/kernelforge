@@ -2,7 +2,7 @@
 
 FORGE brand. Owner and author: A.R.J. Official GitHub: https://github.com/ARJ-CODEX — repository: https://github.com/ARJ-CODEX/kernelforge
 
-Owner: A.R.J. Brand: FORGE. Version 1.0.0.
+Owner: A.R.J. Brand: FORGE. Version 1.0.1.
 
 KernelForge is a read-only Ubuntu/Linux kernel inspector. It shows the running kernel, the kernels installed in `/boot`, loaded modules, curated tuning values explained in plain English, whether the kernel log is readable, and read-only old-kernel cleanup guidance. It never deletes kernels, never loads or removes modules, never writes tuning values, and never runs sudo.
 
@@ -29,14 +29,14 @@ sha256sum -c SHA256SUMS.txt
 AppImage:
 
 ```sh
-chmod +x KernelForge-1.0.0-linux-x86_64.AppImage
-./KernelForge-1.0.0-linux-x86_64.AppImage
+chmod +x KernelForge-1.0.1-linux-x86_64.AppImage
+./KernelForge-1.0.1-linux-x86_64.AppImage
 ```
 
 Debian package:
 
 ```sh
-sudo apt install ./KernelForge-1.0.0-linux-amd64.deb
+sudo apt install ./KernelForge-1.0.1-linux-amd64.deb
 ```
 
 Then launch KernelForge from the applications menu.
@@ -79,3 +79,18 @@ Verified bug reporters may opt in to be credited by name and GitHub profile as d
 ## License
 
 Proprietary A.R.J License. See `LICENSE`.
+
+## Download
+
+KernelForge 1.0.1 for Linux x86-64 (AppImage and `.deb`, unsigned) is published by
+A.R.J at https://github.com/ARJ-CODEX/kernelforge/releases — download the
+`KernelForge-1.0.1-linux-x86_64.AppImage` or `KernelForge-1.0.1-linux-amd64.deb` asset
+and verify it against the release `SHA256SUMS` file before running.
+
+## Closing the app
+
+Closing the KernelForge window always asks first: choose **Stay** to keep using
+the app, or **Exit** to close it. Stay is the safe default. If unsaved data
+or a running operation could be affected, the dialog says exactly what will
+happen before you decide, and cleanup runs only after you confirm Exit, so
+no helper processes or timers are left behind.

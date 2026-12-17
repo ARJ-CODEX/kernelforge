@@ -1,3 +1,18 @@
+# KernelForge 1.0.1 — Release Notes
+
+Release date: December 17, 2026
+
+Permanent-test audit: module/boot/cmdline caps now report truncation, and concurrent refreshes share one scan instead of spawning duplicate helpers.
+Owner and author: A.R.J
+
+Back/close law update: closing the window now asks Stay/Exit first (Stay is the default), with stronger wording naming anything unsaved or still running (a refresh that is still running). Cleanup runs only after Exit is confirmed, so no zombie or orphaned processes are left behind. Internal navigation stays immediate unless unsaved data or a running operation would be affected.
+
+Assets: `KernelForge-1.0.1-linux-x86_64.AppImage`, `KernelForge-1.0.1-linux-amd64.deb`, and `SHA256SUMS`. Builds are **unsigned**; verify the checksums before running. Existing settings and user data are preserved.
+
+Hardening from the similar-bugs audit: command runs use a detached process group that settles on exit and group-kills on timeout/quit, so no grandchild can hang a refresh or survive as an orphan; report export refuses system folders and is verified by full read-back.
+Export now also refuses a symlinked report file pointing into a system folder, and the /boot scan cannot miss kernel files behind many unrelated entries.
+---
+
 # KernelForge 1.0.0 Release Notes
 
 Owner: A.R.J. Brand: FORGE.

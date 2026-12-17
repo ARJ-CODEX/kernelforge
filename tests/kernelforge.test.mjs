@@ -29,7 +29,8 @@ test('sanitizeCmdline redacts sensitive values and strips controls', () => {
   assert.doesNotMatch(c.text, /hunter2|xyz/);
   assert.equal(c.redacted, 2);
   assert.match(c.text, /root=UUID=abc/);
-  assert.deepEqual(core.sanitizeCmdline(''), { text: '', tokens: [], redacted: 0 });
+  assert.deepEqual(core.sanitizeCmdline(''),
+    { text: '', tokens: [], redacted: 0, truncated: false });
   const many = core.sanitizeCmdline(Array.from({ length: 500 }, (_, i) => 'p' + i).join(' '));
   assert.equal(many.tokens.length, 128);
 });

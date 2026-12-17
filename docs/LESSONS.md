@@ -29,3 +29,30 @@ Pasting a gloss layer with a mask interpolates alpha and erases the frame fill. 
 ## 7. Debian packaging needs a disk-backed TMPDIR and patience under load
 
 As recorded for NetworkForge, fpm staging does not fit reliably in this environment's small tmpfs `/tmp`, so the build ran with `TMPDIR` on disk. The AppImage finished first; the `.deb` step was then killed by a self-imposed 1,500-second timeout at load average ~11–17 from parallel sibling builds. Rebuilding the `.deb` alone with a 2,400-second budget succeeded (about 15 minutes, mostly single-threaded xz). Lesson: build with disk-backed `TMPDIR` from the start, give fpm/xz a generous timeout under shared load, and judge packaging slowness against machine load before suspecting configuration.
+
+## Back/close law (2026-12-17, 1.0.1)
+
+- Root window close previously exited silently. The main process now intercepts `close` (`preventDefault`), asks the renderer for unsaved/running state via `window.__arjCloseState()`, merges main-process state, and shows a native Stay/Exit dialog with Stay as default/cancel. At-risk state for KernelForge: a refresh that is still running.
+- Cleanup (child processes, timers, auto-revert/restore where applicable) runs only after Exit is confirmed; a second close attempt while the dialog is open is ignored, and a renderer that does not answer within 1.5 s still gets the plain Stay/Exit prompt.
+- Lesson: never let `before-quit` cleanup double as the exit prompt — by then the window is already gone and the user had no choice. Prompt first, clean up second.
+
+## Similar-bugs audit (2026-12-17, group 6)
+
+- Spawn wrapper settled only on `close` and killed only the direct child: a grandchild holding the pipes could hang a refresh forever and survive as an orphan, even after the timeout. Fix: detached process group, settle on `exit` (200 ms pipe-flush grace) or `close`, timeout escalates SIGTERM to SIGKILL to the whole group with a hard settle, and quit kills the group. Real-spawn grandchild tests prove both paths.
+- Export paths are now resolved and their parent realpathed before writing, refusing `/proc`, `/sys`, and `/dev`; the written report is read back and compared in full. Settings use a unique tmp file so concurrent saves cannot overwrite each other.
+- CSP `style-src 'self'` was audited: no inline `style=` attributes and no CSSOM width/transform exist, so no bar/chart could render at a wrong size; a static test locks this in without weakening the CSP.
+- Re-audit (group 6, resumed): the export guard realpathed only the parent folder, so a symlinked final component into `/proc`, `/sys`, or `/dev` bypassed it; the final component is now realpathed too (dangling links refused), settings tmp files are opened with `wx`, and the /boot scan ranks kernel files before its cap so unrelated entries cannot sample them away.
+
+## Visual overflow audit (2026-12-17, group 5)
+
+- Hostile-content audit (every view + drawer + modal, 800x600/1024x768/1280x800, default and 22px root font, unbreakable 90-char tokens, long paths/env values, 15-digit numbers injected into every leaf text node) found the shared template had no global wrap/shrink layer: topbar actions, headings, card labels/values and buttons pushed the document 900-1400px wide, and `.card .value{word-break:keep-all}` let big numbers overflow their cards. Fix is an "Overflow law" CSS layer at the end of style.css: `overflow-wrap:anywhere` on body/controls, `min-width:0` on all elements so flex/grid children can shrink, flex-wrap on bars/rows, search/list min-widths capped at 100%, big numbers/timers wrap anywhere inside their card, icon buttons nowrap+ellipsis. Tables keep their horizontal scroll wrapper (allowed).
+- `tools/ui-smoke.js` now permanently runs this audit (document overflow <=1px, element bboxes inside the viewport, leaf text fits its container with ellipsis/scroll wrappers allowed, big numbers/timers inside their card) so the law cannot regress silently. Failure screenshots from the audit live in `~/workspace/desktop-overflow-audit-2026-12-17-shots/<app>/`.
+- Audit honesty: this is stub-data Electron rendering under xvfb, not a real desktop session; frame-budget smoke checks are load-sensitive under parallel workers (idle p95 83-100ms) and must be re-run on a quiet machine before being called a regression.
+
+- **Permanent-test audit group D 2026-12-17:** read-only app, but caps
+  were silent (modules 8192, other /boot files 128, cmdline 128 tokens,
+  boot entries 1024) and concurrent snapshots spawned duplicate
+  uname/lsmod/dmesg. Fix: truncated/total flags + UI notes (incl. module
+  table 1000-row render note), snapshot coalescing (one in-flight scan).
+  Regression: `tests/permanent-audit.test.mjs`. Real Ubuntu /boot, lsmod
+  and dmesg permission behaviour untested beyond this container.
