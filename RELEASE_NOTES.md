@@ -1,3 +1,23 @@
+# KernelForge 1.0.2 — Release Notes
+
+Release date: December 18, 2026
+Owner and author: A.R.J
+
+Scrollability fix: the navigation drawer now scrolls vertically
+(`overflow-y: auto`), so all drawer items and the drawer footer stay
+reachable in short windows and at larger font sizes. Found in the
+December 18, 2026 scrollability audit. No other behaviour changes.
+
+Testing: the automated test suite passed 28/28 (npm test, including real-spawn process-group tests). Real Ubuntu desktop and real hardware
+verification of this build remain untested; do not treat the automated
+results as real-device proof.
+
+Assets: `KernelForge-1.0.2-linux-x86_64.AppImage`, `KernelForge-1.0.2-linux-amd64.deb`, and `SHA256SUMS`. Builds are
+**unsigned**; verify the checksums before running. Existing settings
+and user data are preserved.
+
+---
+
 # KernelForge 1.0.1 — Release Notes
 
 Release date: December 17, 2026

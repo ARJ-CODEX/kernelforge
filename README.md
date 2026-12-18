@@ -2,7 +2,7 @@
 
 FORGE brand. Owner and author: A.R.J. Official GitHub: https://github.com/ARJ-CODEX — repository: https://github.com/ARJ-CODEX/kernelforge
 
-Owner: A.R.J. Brand: FORGE. Version 1.0.1.
+Owner: A.R.J. Brand: FORGE. Version 1.0.2.
 
 KernelForge is a read-only Ubuntu/Linux kernel inspector. It shows the running kernel, the kernels installed in `/boot`, loaded modules, curated tuning values explained in plain English, whether the kernel log is readable, and read-only old-kernel cleanup guidance. It never deletes kernels, never loads or removes modules, never writes tuning values, and never runs sudo.
 
@@ -29,14 +29,14 @@ sha256sum -c SHA256SUMS.txt
 AppImage:
 
 ```sh
-chmod +x KernelForge-1.0.1-linux-x86_64.AppImage
-./KernelForge-1.0.1-linux-x86_64.AppImage
+chmod +x KernelForge-1.0.2-linux-x86_64.AppImage
+./KernelForge-1.0.2-linux-x86_64.AppImage
 ```
 
 Debian package:
 
 ```sh
-sudo apt install ./KernelForge-1.0.1-linux-amd64.deb
+sudo apt install ./KernelForge-1.0.2-linux-amd64.deb
 ```
 
 Then launch KernelForge from the applications menu.
@@ -49,11 +49,6 @@ Then launch KernelForge from the applications menu.
 - Sysctl reads are limited to a fixed allowlist of curated keys; boot filenames are classified strictly and hostile names are escaped before display.
 - Single-instance lock; settings stored only on this device.
 
-## Limits, honestly
-
-- In containers and some virtual machines the kernel lives on the host: `/boot` may hold no kernel images and the module list may be unavailable. KernelForge says so plainly instead of inventing data.
-- `/boot` sizes count boot files only, not module files under `/lib/modules`, so cleanup space estimates are a floor, not a total.
-- Cleanup candidates are guidance only; the package manager decides the final removal list, which is why the preview starts with a dry run.
 - Packages are unsigned. Verify `SHA256SUMS.txt` before installing.
 
 ## Development
@@ -82,9 +77,9 @@ Proprietary A.R.J License. See `LICENSE`.
 
 ## Download
 
-KernelForge 1.0.1 for Linux x86-64 (AppImage and `.deb`, unsigned) is published by
+KernelForge 1.0.2 for Linux x86-64 (AppImage and `.deb`, unsigned) is published by
 A.R.J at https://github.com/ARJ-CODEX/kernelforge/releases — download the
-`KernelForge-1.0.1-linux-x86_64.AppImage` or `KernelForge-1.0.1-linux-amd64.deb` asset
+`KernelForge-1.0.2-linux-x86_64.AppImage` or `KernelForge-1.0.2-linux-amd64.deb` asset
 and verify it against the release `SHA256SUMS` file before running.
 
 ## Closing the app

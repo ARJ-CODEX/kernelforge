@@ -1,10 +1,10 @@
 # KernelForge Guide
 
-Owner: A.R.J. Version 1.0.1. This guide is also available inside the app (Guide view).
+Owner: A.R.J. Version 1.0.2. This guide is also available inside the app (Guide view).
 
 ## Install and start
 
-AppImage: make the file executable (`chmod +x KernelForge-1.0.1-linux-x86_64.AppImage`), then run it. Debian package: `sudo apt install ./KernelForge-1.0.1-linux-amd64.deb`, then launch KernelForge from the applications menu. Verify downloads with `sha256sum -c SHA256SUMS.txt` before installing. Packages are unsigned; the checksums are the integrity check.
+AppImage: make the file executable (`chmod +x KernelForge-1.0.2-linux-x86_64.AppImage`), then run it. Debian package: `sudo apt install ./KernelForge-1.0.2-linux-amd64.deb`, then launch KernelForge from the applications menu. Verify downloads with `sha256sum -c SHA256SUMS.txt` before installing. Packages are unsigned; the checksums are the integrity check.
 
 ## Overview
 
