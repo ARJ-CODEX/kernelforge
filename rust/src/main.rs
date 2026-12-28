@@ -1,4 +1,4 @@
-// KernelForge Rust assessment helper by A.R.J.
+// KernelForge Rust assessment helper — A.R.J.
 // Reads lsmod-format text on stdin and prints one JSON line:
 // {"rows":N,"totalBytes":N,"inUse":N,"sizeChecksum":N}.
 // Used only to measure Rust against the JavaScript parser in core.js on

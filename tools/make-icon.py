@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KernelForge icon by A.R.J. Clean flat 2D, transparent outside the frame,
+"""KernelForge icon — A.R.J. Clean flat 2D, transparent outside the frame,
 glossy black only inside, gold kernel chip with pins and a vivid red core.
 No white or off-white anywhere. The frame occupies about 75% of the canvas
 so circle, squircle, and rounded launcher masks never crop it."""

@@ -1,4 +1,4 @@
-// KernelForge unit tests by A.R.J. Run: npm test
+// KernelForge unit tests — A.R.J. Run: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -203,8 +203,10 @@ test('escapeHtml and formatBytes', () => {
     '&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;');
   assert.equal(core.formatBytes(0), '0 B');
   assert.equal(core.formatBytes(1536), '1.5 KB');
-  assert.equal(core.formatBytes(-5), '0 B');
-  assert.equal(core.formatBytes(NaN), '0 B');
+  // Invalid sizes are honestly 'not reported', never a fake zero.
+  assert.equal(core.formatBytes(-5), 'not reported');
+  assert.equal(core.formatBytes(NaN), 'not reported');
+  assert.equal(core.formatBytes(Infinity), 'not reported');
 });
 
 test('buildReportText includes all sections, no secrets', () => {

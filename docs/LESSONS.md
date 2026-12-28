@@ -56,3 +56,41 @@ As recorded for NetworkForge, fpm staging does not fit reliably in this environm
   table 1000-row render note), snapshot coalescing (one in-flight scan).
   Regression: `tests/permanent-audit.test.mjs`. Real Ubuntu /boot, lsmod
   and dmesg permission behaviour untested beyond this container.
+
+## Self bug-hunt (2026-12-25, pre-reviewer)
+
+- `package.json` had lost its scripts, devDependencies and electron-builder
+  config while `package-lock.json` kept them: `npm test`/`npm start`/
+  `npm run dist:linux` all failed and `npm ci` was out of sync on a fresh
+  checkout, even though the README documented those commands. Restored all
+  three (lockfile root devDependencies are the source of truth), added the
+  CI test workflow, and widened `.gitignore` (release/, .tmp-build/,
+  *.AppImage, *.deb). Lesson: a stripped manifest passes every in-tree test
+  because node_modules already exists; always verify fresh-checkout
+  commands (`npm ci --dry-run`, `npm test`) explicitly.
+- Child stdout/stderr used per-chunk `Buffer.toString`, corrupting any
+  multi-byte UTF-8 character split across pipe chunks into U+FFFD, and the
+  output cap was a character-length check a single 64 KB chunk could
+  overshoot with no truncation flag. Now StringDecoder on both streams,
+  byte-exact caps, `truncated` flags; dmesg keeps the tail so "most recent
+  lines" stays true past the cap, with the count labelled a minimum.
+- Helpers were resolved from fixed paths but not trust-checked, and
+  children inherited `LD_PRELOAD`/`NODE_OPTIONS` and the ambient PATH.
+  Now only root-owned, non-writable real targets resolve, loader/runtime
+  injection variables are stripped, PATH is pinned, cwd is `/`.
+- Empty-but-successful dmesg was reported "restricted or unavailable";
+  a folder named `vmlinuz-<version>` counted as a bootable kernel (and
+  could become the cleanup fallback); a symlink's target size inflated
+  /boot and reclaimable bytes; other-/boot-files starved behind the scan
+  cap reported total 0; hostile names vanished uncounted; cleanup called
+  a newer-than-running kernel "older". All fixed with true totals and
+  disclosed truncation in UI, JSON and text reports.
+- Settings were committed to memory before the write (a failed save left
+  settings-get lying), export wrote directly over the destination
+  (following symlinks, destroying the old report on failure), IPC had no
+  sender guard, refresh clicks mid-scan were dropped leaving stale data
+  presented as fresh, and the live dot claimed "loaded" before any load.
+  Now serialized fsync+read-back settings with corrupt-file preservation,
+  atomic export, main-frame sender guard, permission/webview denial,
+  queued refresh, honest live status, and a shutdown flag so quit cannot
+  spawn a late helper into orphanhood.

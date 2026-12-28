@@ -1,4 +1,4 @@
-// KernelForge MiniMax-pattern regression tests by A.R.J.
+// KernelForge MiniMax-pattern regression tests — A.R.J.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

@@ -1,5 +1,5 @@
 'use strict';
-/* KernelForge UI-smoke stub preload by A.R.J. Serves hostile seeded data
+/* KernelForge UI-smoke stub preload — A.R.J. Serves hostile seeded data
    through the same narrow bridge shape as preload.js, so rendering,
    escaping, search, and navigation can be tested without system state. */
 const { contextBridge } = require('electron');
@@ -14,13 +14,13 @@ const snap = {
     tokens: ['BOOT_IMAGE=/boot/vmlinuz-6.8.0-45-generic', 'root=UUID=1234', 'ro', 'quiet', 'password=[redacted]'],
     redacted: 1 },
   kernels: [
-    { version: '6.8.0-45-generic', running: true, totalBytes: 88_000_000,
+    { version: '6.8.0-45-generic', running: true, totalBytes: 88_000_000, modulesBytes: 240_000_000, modulesTruncated: false,
       hasKernelImage: true, hasInitrd: true, newestMtime: Date.now(),
       files: [
         { name: 'vmlinuz-6.8.0-45-generic', kind: 'kernel image', version: '6.8.0-45-generic', size: 12_000_000, date: '2026-12-01T00:00:00.000Z', isSymlink: false, linkTarget: null, isDirectory: false },
         { name: 'initrd.img-6.8.0-45-generic', kind: 'initial RAM disk', version: '6.8.0-45-generic', size: 70_000_000, date: '2026-12-01T00:00:00.000Z', isSymlink: false, linkTarget: null, isDirectory: false },
       ] },
-    { version: '6.8.0-41-generic', running: false, totalBytes: 82_000_000,
+    { version: '6.8.0-41-generic', running: false, totalBytes: 82_000_000, modulesBytes: 230_000_000, modulesTruncated: false,
       hasKernelImage: true, hasInitrd: false, newestMtime: Date.now(),
       files: [
         { name: 'vmlinuz-6.8.0-41-generic', kind: 'kernel image', version: '6.8.0-41-generic', size: 12_000_000, date: '2026-11-01T00:00:00.000Z', isSymlink: false, linkTarget: null, isDirectory: false },
@@ -41,18 +41,32 @@ const snap = {
   sysctl: [
     { key: 'vm.swappiness', label: 'Swap tendency', value: '10', available: true,
       explain: 'How eagerly the kernel moves idle memory pages to swap instead of dropping file cache.',
-      interpretation: 'Very reluctant to swap; applications stay in RAM.' },
+      interpretation: 'Very reluctant to swap; applications stay in RAM.',
+      persistentValue: '60', persistentSource: '/etc/sysctl.d/99-test.conf', drift: 'differs' },
     { key: 'kernel.dmesg_restrict', label: 'Kernel log restriction', value: '1', available: true,
       explain: 'When 1, only privileged users may read the kernel ring buffer (dmesg).',
-      interpretation: 'Restricted: unprivileged users cannot read dmesg.' },
+      interpretation: 'Restricted: unprivileged users cannot read dmesg.',
+      persistentValue: '1', persistentSource: '/etc/sysctl.conf', drift: 'matches' },
     { key: 'fs.file-max', label: 'System-wide open file limit', value: null, available: false,
       explain: 'Maximum number of file handles the whole system may have open at once.',
-      interpretation: 'Not reported by this kernel.' },
+      interpretation: 'Not reported by this kernel.',
+      persistentValue: null, persistentSource: null, drift: 'not-persisted' },
   ],
   dmesg: { accessible: false, restricted: true, lineCount: 0, recent: [],
     note: 'The kernel log is restricted on this device (kernel.dmesg_restrict). KernelForge never runs sudo and never asks for your password. If you want to read it, run the command below yourself in a terminal.',
     manualCommand: 'sudo dmesg --ctime --level=emerg,alert,crit,err,warn | tail -n 50',
     toolAvailable: true },
+  uptimeSec: 90061,
+  health: { score: 83, pass: 4, warn: 1, fail: 0, info: 2, checks: [
+    { id: 'fallback', label: 'Bootable fallback kernel', status: 'pass', detail: '6.8.0-41-generic can serve as a fallback.' },
+    { id: 'taint', label: 'Kernel taint flags', status: 'warn', detail: 'Tainted (4096): externally built (out-of-tree) module loaded.' },
+    { id: 'secure-boot', label: 'Secure Boot', status: 'info', detail: 'Not reported (no EFI Secure Boot variable readable).' },
+  ] },
+  kernelConfig: { available: true, source: '/boot/config-6.8.0-45-generic', total: 4,
+    builtIn: 2, modules: 1, notSet: 1, truncated: false, entries: [
+      { name: 'CONFIG_BPF', value: 'y' }, { name: 'CONFIG_BPF_SYSCALL', value: 'y' },
+      { name: 'CONFIG_WIREGUARD', value: 'm' }, { name: 'CONFIG_DEBUG_INFO', value: 'not set' } ] },
+  sysctlSnippet: '# Preview only. KernelForge never writes sysctl values and never runs commands.\nvm.swappiness = 10',
   cleanup: { runningVersion: '6.8.0-45-generic',
     keepVersions: ['6.8.0-45-generic'],
     candidateVersions: [],
@@ -72,7 +86,14 @@ contextBridge.exposeInMainWorld('kernelForge', {
   settingsSet: async s => { settings = { ...settings, ...s }; return { ...settings }; },
   exportReport: async kind => ({ ok: true, filePath: `/tmp/kernelforge-report.${kind === 'json' ? 'json' : 'txt'}` }),
   copyGuidance: async kind => { copied.push(kind); return { ok: true, kind }; },
-  openGithub: async () => true,
+  openGithub: async () => ({ ok: true }),
+  baselineSave: async () => ({ ok: true, at: Date.now(), release: '6.8.0-45-generic' }),
+  baselineCompare: async () => ({ ok: true, diff: {
+    baselineAt: Date.now() - 86400000, releaseBefore: '6.8.0-44-generic',
+    releaseAfter: '6.8.0-45-generic', releaseChanged: true,
+    kernels: { added: ['6.8.0-45-generic'], removed: [] },
+    modules: { added: ['wireguard'], removed: ['oldmod'] }, modulesNote: '',
+    sysctlChanges: [{ key: 'vm.swappiness', before: '60', after: '10' }] } }),
 });
 // Exposed as a function: contextBridge copies arrays, so pushes in the
 // preload world would not be visible to the page through a plain array.

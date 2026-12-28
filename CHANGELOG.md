@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.0.4 — December 28, 2026
+
+- Backup boot files (.bak/.old/.dpkg-old/~) no longer appear as phantom installed kernels.
+- Persistent sysctl config now reads /usr/lib, /lib, /run and /etc sysctl.d in precedence order with same-name masking.
+- Electron updated from 35 (end of life) to 45.
+
+## 1.0.3 — December 27, 2026
+
+- Health & Security view with scored read-only checks (fallback, completeness, /boot free space, decoded taint flags, ASLR, pointer hiding, log restriction, forwarding, lockdown, Secure Boot, tuning drift); non-applicable checks are informational and excluded from the score.
+- True kernel footprint: measured `/lib/modules/<version>` sizes per installed kernel and real cleanup reclaimable totals.
+- Tuning drift detection against persistent config in `/etc`, with a copy-only persistence snippet preview.
+- Searchable kernel build options (`CONFIG_` list) from the running kernel's config file.
+- Baseline save (preview, confirm, atomic write, read-back) and comparison showing exactly what changed.
+- Module sorting/filtering/detail, boot-parameter explanations, uptime.
+- A.R.J links (GitHub, apps home, support) in the menu footer and an attached fixed bottom bar above © A.R.J, opening through an exact allowlist with zero overlap.
+- Self bug-hunt fixes: escaped-quote boot-parameter secret leak, bidi characters in memory-test filenames, fake-zero byte formatting, module duplicate spellings, cleanup candidates mislabelled as older, and close-guard coverage for export/copy/baseline/settings operations.
+
 ## 1.0.2 — December 18, 2026
 
 - Scrollability fix: the navigation drawer now scrolls vertically (`overflow-y: auto`), so all drawer items and the drawer footer stay reachable in short windows and at larger font sizes. Found in the December 18, 2026 scrollability audit.

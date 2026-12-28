@@ -1,5 +1,5 @@
 'use strict';
-/* KernelForge UI smoke by A.R.J: renders every view at desktop/tablet/
+/* KernelForge UI smoke — A.R.J: renders every view at desktop/tablet/
    phone sizes with hostile seeded data, checks horizontal overflow
    (including at large font size), navigation with Back/Close, module and
    sysctl search, copy-only guidance, XSS escaping, reduced motion, and
@@ -37,7 +37,7 @@ app.whenReady().then(async () => {
     await js(`document.body.innerText.includes('password=[redacted]') && !document.body.innerText.includes('hunter2')`));
 
   const sizes = [[1180, 840], [860, 900], [700, 900], [420, 850], [360, 740]];
-  const views = ['overview', 'kernels', 'modules', 'tuning', 'log', 'cleanup', 'guide', 'settings', 'pro'];
+  const views = ['overview', 'health', 'kernels', 'modules', 'tuning', 'log', 'cleanup', 'guide', 'settings', 'pro'];
   for (const [w, h] of sizes) {
     win.setSize(w, h);
     await sleep(220);
@@ -117,6 +117,43 @@ app.whenReady().then(async () => {
   await sleep(250);
   check('copy apt preview is copy-only',
     await js(`window.__kfCopied().includes('apt-preview')`));
+
+  // Health view, baseline, config search, module sort, footer links.
+  await js(`document.querySelector('[data-view="health"]').click()`);
+  await sleep(250);
+  check('health checks render with score and statuses',
+    await js(`document.body.innerText.includes('Bootable fallback kernel') && document.body.innerText.includes('score 83 / 100') && document.body.innerText.includes('informational')`));
+  await js(`document.querySelector('[data-view="overview"]').click()`);
+  await sleep(200);
+  await js(`document.querySelector('#baselineCompare').click()`);
+  await sleep(300);
+  check('baseline comparison renders changes',
+    await js(`document.querySelector('#baselineResult').innerText.includes('Running kernel changed') && document.querySelector('#baselineResult').innerText.includes('wireguard') && document.querySelector('#baselineResult').innerText.includes('vm.swappiness')`));
+  await js(`document.querySelector('[data-view="tuning"]').click()`);
+  await sleep(250);
+  check('sysctl drift and snippet render',
+    await js(`document.body.innerText.includes('a reboot would change this value') && document.querySelector('#sysctlSnippet').textContent.includes('vm.swappiness = 10')`));
+  await js(`const c=document.querySelector('#configSearch'); c.value='wireguard'; c.dispatchEvent(new Event('input',{bubbles:true}))`);
+  await sleep(200);
+  check('kernel config search filters',
+    await js(`document.querySelector('#configList').innerText.includes('CONFIG_WIREGUARD') && !document.querySelector('#configList').innerText.includes('CONFIG_BPF_SYSCALL')`));
+  await js(`document.querySelector('[data-view="modules"]').click()`);
+  await sleep(250);
+  await js(`const ms=document.querySelector('#moduleSort'); ms.value='size'; ms.dispatchEvent(new Event('change',{bubbles:true}));
+    const mf=document.querySelector('#moduleFilter'); mf.value='unused'; mf.dispatchEvent(new Event('change',{bubbles:true}))`);
+  await sleep(200);
+  check('module sort/filter controls work',
+    await js(`document.querySelectorAll('#moduleBody tr').length === 1 && document.body.innerText.includes('video')`));
+  await js(`const mf2=document.querySelector('#moduleFilter'); mf2.value='all'; mf2.dispatchEvent(new Event('change',{bubbles:true}))`);
+  check('A.R.J links: drawer + fixed footer, three each, copy present',
+    await js(`document.querySelectorAll('.arj-links').length === 2 &&
+      [...document.querySelectorAll('.arj-links')].every(n => n.querySelectorAll('a').length === 3) &&
+      document.querySelector('.arj-footer .arj-copy').textContent === '© A.R.J'`));
+  check('footer overlaps nothing: main clears it, toast above it',
+    await js(`(() => { const f = document.querySelector('.arj-footer').getBoundingClientRect();
+      const pad = parseFloat(getComputedStyle(document.querySelector('main')).paddingBottom);
+      const toastBottom = parseFloat(getComputedStyle(document.querySelector('#toast')).bottom);
+      return f.bottom <= innerHeight + 1 && pad >= f.height && toastBottom >= f.height; })()`));
 
   // Export buttons.
   await js(`document.querySelector('[data-view="overview"]').click()`);

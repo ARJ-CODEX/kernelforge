@@ -1,4 +1,4 @@
-// KernelForge simulation by A.R.J: mock /boot + /proc + sysctl trees and
+// KernelForge simulation — A.R.J: mock /boot + /proc + sysctl trees and
 // fixture uname/lsmod/dmesg binaries, hostile filenames, search, report,
 // cleanup analysis, plus an honest real-system snapshot.
 // Run: node tests/simulate.mjs   (run 3x for the heavy-test protocol)

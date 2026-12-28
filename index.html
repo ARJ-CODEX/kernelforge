@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KernelForge</title>
 <link rel="stylesheet" href="style.css">
@@ -12,10 +12,10 @@
   <button id="hamburger" class="icon-btn" aria-label="Open navigation menu" aria-expanded="false" aria-controls="drawer">☰</button>
   <button id="backBtn" class="btn ghost small" aria-label="Go back to the previous view" disabled>← Back</button>
   <img src="icon-192.png" alt="" class="logo">
-  <div class="titles"><h1>KernelForge</h1><p id="subtitle">Ubuntu kernel inspector by A.R.J</p></div>
+  <div class="titles"><h1>KernelForge</h1><p id="subtitle">Ubuntu kernel inspector</p></div>
   <div class="top-actions">
     <button id="refreshBtn" class="btn ghost">Refresh</button>
-    <span id="liveDot" class="live" role="status" aria-label="Kernel data loaded"></span>
+    <span id="liveDot" class="live paused" role="status" aria-label="Reading kernel data"></span>
   </div>
 </header>
 
@@ -23,6 +23,7 @@
   <div class="drawer-head"><span>KernelForge</span>
     <button id="drawerClose" class="icon-btn" aria-label="Close navigation menu">✕</button></div>
   <button class="nav-item" data-view="overview">Overview</button>
+  <button class="nav-item" data-view="health">Health &amp; Security</button>
   <button class="nav-item" data-view="kernels">Installed Kernels</button>
   <button class="nav-item" data-view="modules">Loaded Modules</button>
   <button class="nav-item" data-view="tuning">Tuning Values</button>
@@ -31,7 +32,7 @@
   <button class="nav-item" data-view="guide">Guide</button>
   <button class="nav-item" data-view="settings">Settings</button>
   <button class="nav-item" data-view="pro">Pro &amp; Sponsor</button>
-  <p class="drawer-foot">FORGE · A.R.J<br><span id="sourceNote">Read-only. Nothing is changed.</span></p>
+  <div class="drawer-foot"><span id="sourceNote">Read-only. Nothing is changed.</span><nav class="arj-links" aria-label="A.R.J links"><a href="https://github.com/ARJ-CODEX" target="_blank" rel="noopener noreferrer" aria-label="A.R.J on GitHub" title="GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a><a href="https://arj-apps.pages.dev" target="_blank" rel="noopener noreferrer" aria-label="A.R.J apps" title="A.R.J apps"><img src="arj-home.webp" alt=""></a><a href="https://arj-donate.pages.dev" target="_blank" rel="noopener noreferrer" aria-label="Support A.R.J" title="Support A.R.J"><img src="arj-donate.webp" alt=""></a></nav><p class="arj-copy">© A.R.J</p></div>
 </nav>
 <div id="scrim" class="scrim" hidden></div>
 
@@ -52,7 +53,25 @@
       <div class="panel"><h2>Cleanup at a glance</h2><div id="cleanupSummary"><p class="muted">Loading…</p></div>
         <button class="btn ghost small" data-goto="cleanup">Cleanup guidance</button></div>
     </div>
+    <div class="panel"><div class="panel-head"><h2>Baseline comparison</h2>
+      <div class="row-gap wrap">
+        <button class="btn ghost small" id="baselineSave">Save baseline…</button>
+        <button class="btn ghost small" id="baselineCompare">Compare with baseline</button>
+      </div></div>
+      <p class="muted small">Save a snapshot of the running kernel, installed kernels, loaded modules,
+        and tuning values on this device, then compare later to see exactly what changed after an
+        update. Saving asks for confirmation first and changes nothing on the system.</p>
+      <div id="baselineResult" role="status"></div></div>
     <p class="muted small" id="sysLine"></p>
+  </section>
+
+  <section id="view-health" class="view" hidden>
+    <div class="panel"><div class="panel-head"><h2>Health &amp; security checks</h2>
+      <span class="muted" id="healthScore"></span></div>
+      <p class="muted small">Read-only checks of boot safety and kernel hardening. Checks that do not
+        apply on this device are labelled informational and excluded from the score; KernelForge
+        never changes any of these settings.</p>
+      <div id="healthList"><p class="muted">Loading…</p></div></div>
   </section>
 
   <section id="view-kernels" class="view" hidden>
@@ -60,8 +79,9 @@
       <div class="panel-head"><h2>Installed kernels in /boot</h2>
         <span class="muted" id="kernelCount"></span></div>
       <div id="kernelList"><p class="muted">Loading…</p></div>
-      <p class="muted small">The running kernel is marked. Sizes are the files in /boot only;
-        matching module files under /lib/modules are not counted. KernelForge never deletes kernels.</p>
+      <p class="muted small">The running kernel is marked. Each version shows its /boot files plus the
+        measured size of its module files under /lib/modules (symlinks are not followed; a capped
+        scan is labelled a minimum). KernelForge never deletes kernels.</p>
     </div>
     <div class="panel" id="otherBootPanel">
       <h2>Other files in /boot</h2>
@@ -74,7 +94,17 @@
       <div class="panel-head"><h2>Loaded kernel modules</h2>
         <span class="muted" id="moduleCount"></span></div>
       <div class="row-gap wrap">
-        <input id="moduleSearch" type="search" placeholder="Search module name or user" aria-label="Search loaded modules">
+        <input id="moduleSearch" type="search" maxlength="100" placeholder="Search module name or user" aria-label="Search loaded modules">
+        <select id="moduleSort" aria-label="Sort loaded modules">
+          <option value="name">Sort: name</option>
+          <option value="size">Sort: largest first</option>
+          <option value="used">Sort: most used first</option>
+        </select>
+        <select id="moduleFilter" aria-label="Filter loaded modules">
+          <option value="all">All modules</option>
+          <option value="inuse">In use only</option>
+          <option value="unused">Unused only</option>
+        </select>
         <button class="btn ghost small" id="refreshModules">Refresh now</button>
       </div>
       <div id="moduleNote"></div>
@@ -82,7 +112,9 @@
         <thead><tr><th>Module</th><th>Size</th><th>Used by count</th><th>Used by</th></tr></thead>
         <tbody id="moduleBody"></tbody>
       </table></div>
-      <p class="muted small">Read-only list from lsmod or /proc/modules. KernelForge never loads or removes modules.</p>
+      <div id="moduleSummary" class="muted small"></div>
+      <p class="muted small">Read-only list from lsmod or /proc/modules. Select a row for detail.
+        KernelForge never loads or removes modules.</p>
     </div>
   </section>
 
@@ -91,11 +123,26 @@
       <div class="panel-head"><h2>Curated tuning values (sysctl, read-only)</h2>
         <span class="muted" id="sysctlCount"></span></div>
       <div class="row-gap wrap">
-        <input id="sysctlSearch" type="search" placeholder="Search setting, for example swappiness" aria-label="Search tuning values">
+        <input id="sysctlSearch" type="search" maxlength="100" placeholder="Search setting, for example swappiness" aria-label="Search tuning values">
       </div>
       <div id="sysctlList"><p class="muted">Loading…</p></div>
-      <p class="muted small">Values are read from /proc/sys and explained in plain English.
+      <p class="muted small">Values are read from /proc/sys and explained in plain English. Each value is
+        also compared with persistent config in /etc, so a setting that a reboot would undo is flagged.
         KernelForge never writes sysctl values; changing them is a deliberate administrator action outside this app.</p>
+      <h3 class="subhead">Persistence snippet (copy only)</h3>
+      <pre id="sysctlSnippet" class="code-block" aria-label="Copy-only sysctl persistence snippet"></pre>
+      <div class="row-gap wrap"><button class="btn ghost small" id="copySysctl">Copy snippet</button></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Kernel build options</h2>
+        <span class="muted" id="configCount"></span></div>
+      <div class="row-gap wrap">
+        <input id="configSearch" type="search" maxlength="100" placeholder="Search build options, for example CONFIG_BPF" aria-label="Search kernel build options">
+      </div>
+      <div id="configList"><p class="muted">Loading…</p></div>
+      <p class="muted small">Read from the running kernel's config file when readable:
+        <strong>y</strong> means built into the kernel, <strong>m</strong> means built as a loadable
+        module, and <strong>not set</strong> means the feature was not compiled in.</p>
     </div>
   </section>
 
@@ -147,6 +194,8 @@
       <button class="btn ghost" id="githubBtn">Open A.R.J on GitHub</button></div>
   </section>
 </main>
+
+<footer class="arj-footer"><nav class="arj-links" aria-label="A.R.J links"><a href="https://github.com/ARJ-CODEX" target="_blank" rel="noopener noreferrer" aria-label="A.R.J on GitHub" title="GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a><a href="https://arj-apps.pages.dev" target="_blank" rel="noopener noreferrer" aria-label="A.R.J apps" title="A.R.J apps"><img src="arj-home.webp" alt=""></a><a href="https://arj-donate.pages.dev" target="_blank" rel="noopener noreferrer" aria-label="Support A.R.J" title="Support A.R.J"><img src="arj-donate.webp" alt=""></a></nav><p class="arj-copy">© A.R.J</p></footer>
 
 <div id="toast" class="toast" role="status" hidden></div>
 

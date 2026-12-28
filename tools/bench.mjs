@@ -1,4 +1,4 @@
-// KernelForge Rust vs JavaScript lsmod-parsing benchmark by A.R.J.
+// KernelForge Rust vs JavaScript lsmod-parsing benchmark — A.R.J.
 // Workload: parsing lsmod-format text (the largest table KernelForge
 // reads) into row count, total bytes, in-use count, and a size checksum.
 // Identical input, identical output required.

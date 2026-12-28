@@ -1,5 +1,5 @@
 'use strict';
-/* KernelForge main process by A.R.J. Least-privilege IPC, no shell,
+/* KernelForge main process. Owner: A.R.J. Least-privilege IPC, no shell,
    sandboxed renderer, tracked child processes killed on quit. Read-only:
    no IPC channel can delete kernels, write sysctl values, or run sudo. */
 const { app, BrowserWindow, ipcMain, shell, dialog, clipboard } = require('electron');
@@ -14,19 +14,45 @@ let settings = core.validateSettings(null);
 
 function settingsPath() { return path.join(app.getPath('userData'), 'settings.json'); }
 async function loadSettings() {
-  try { settings = core.validateSettings(JSON.parse(await fsp.readFile(settingsPath(), 'utf8'))); }
-  catch { settings = core.validateSettings(null); }
+  try {
+    const st = await fsp.stat(settingsPath());
+    if (st.size > 65_536) throw new Error('settings file over size cap');
+    settings = core.validateSettings(JSON.parse(await fsp.readFile(settingsPath(), 'utf8')));
+  } catch (e) {
+    settings = core.validateSettings(null);
+    // Preserve a corrupt/over-limit file for diagnosis instead of silently
+    // overwriting it on the next save (silent data loss).
+    if (e && e.code !== 'ENOENT') {
+      await fsp.rename(settingsPath(),
+        settingsPath() + '.corrupt-' + Date.now()).catch(() => {});
+    }
+  }
   return settings;
 }
-async function saveSettings(next) {
-  settings = core.validateSettings(next);
-  await fsp.mkdir(path.dirname(settingsPath()), { recursive: true });
-  const tmp = settingsPath() + '.tmp-' + process.pid + '-' + Date.now() + '-' + Math.random().toString(16).slice(2);
-  try {
-    await fsp.writeFile(tmp, JSON.stringify(settings, null, 2), { mode: 0o600, flag: 'wx' });
-    await fsp.rename(tmp, settingsPath());
-  } catch (e) { await fsp.unlink(tmp).catch(() => {}); throw e; }
-  return settings;
+/* Serialized saves, committed to memory only after write + fsync + rename
+   + read-back verification. Previously in-memory settings were updated
+   BEFORE the write, so a failed save (full disk) left settings-get lying
+   about what was stored, and concurrent saves could rename out of order. */
+let settingsQueue = Promise.resolve();
+function saveSettings(next) {
+  const job = settingsQueue.then(async () => {
+    const validated = core.validateSettings(next);
+    await fsp.mkdir(path.dirname(settingsPath()), { recursive: true });
+    const tmp = settingsPath() + '.tmp-' + process.pid + '-' + Date.now() + '-' + Math.random().toString(16).slice(2);
+    try {
+      const body = JSON.stringify(validated, null, 2);
+      await fsp.writeFile(tmp, body, { mode: 0o600, flag: 'wx' });
+      const fh = await fsp.open(tmp, 'r+');
+      try { await fh.sync(); } finally { await fh.close(); }
+      await fsp.rename(tmp, settingsPath());
+      const back = await fsp.readFile(settingsPath(), 'utf8');
+      if (back !== body) throw new Error('Settings read-back verification failed.');
+    } catch (e) { await fsp.unlink(tmp).catch(() => {}); throw e; }
+    settings = validated;
+    return settings;
+  });
+  settingsQueue = job.catch(() => {});
+  return job;
 }
 
 
@@ -51,12 +77,26 @@ async function forbiddenExportPath(filePath) {
     return false;
   } catch { return true; }
 }
+/* Atomic export: write a unique temp file in the target folder, fsync,
+   rename over the destination, then read back and compare. A crash or
+   full disk mid-write can no longer destroy an existing report, and a
+   symlinked destination is replaced itself, never followed. */
 async function writeExportVerified(filePath, body, mode) {
   if (await forbiddenExportPath(filePath)) {
     return { ok: false, error: 'Refusing to export into a system folder (/proc, /sys, or /dev). Choose a normal folder.' };
   }
-  await fsp.writeFile(filePath, body, mode ? { encoding: 'utf8', mode } : 'utf8');
-  const back = await fsp.readFile(filePath, 'utf8');
+  const tmp = filePath + '.tmp-' + process.pid + '-' + Date.now() + '-' +
+    Math.random().toString(16).slice(2);
+  try {
+    await fsp.writeFile(tmp, body, { encoding: 'utf8', mode: mode || 0o600, flag: 'wx' });
+    const fh = await fsp.open(tmp, 'r+');
+    try { await fh.sync(); } finally { await fh.close(); }
+    await fsp.rename(tmp, filePath);
+  } catch (e) {
+    await fsp.unlink(tmp).catch(() => {});
+    return { ok: false, error: 'Export failed: ' + core.cleanText(e && e.message, 200) };
+  }
+  const back = await fsp.readFile(filePath, 'utf8').catch(() => null);
   if (back !== body) return { ok: false, error: 'Export read-back verification failed: the file on disk does not match the report. Nothing was trusted.' };
   return { ok: true, filePath };
 }
@@ -69,11 +109,18 @@ async function writeExportVerified(filePath, body, mode) {
    after Exit is confirmed, so a confirmed exit leaves no zombie or
    orphaned processes behind. Internal navigation stays immediate
    unless unsaved data or a running operation is involved. */
+let exportInFlight = false;
+let baselineBusy = false;
 let arjAllowClose = false;
 let arjClosePromptOpen = false;
-const arjMainCloseState = () => engine.activeChildCount() > 0
-    ? { running: true, detail: 'A kernel information refresh is still running and will be stopped.' } : null;
-const arjCleanupBeforeExit = () => { engine.killAllChildren(); };
+const arjMainCloseState = () => {
+  const details = [];
+  if (engine.activeChildCount() > 0) details.push('A kernel information refresh is still running and will be stopped.');
+  if (exportInFlight) details.push('A report export is still in progress and will be stopped.');
+  if (baselineBusy) details.push('A baseline save or comparison is still in progress and will be stopped.');
+  return details.length ? { running: true, detail: details.join(' ') } : null;
+};
+const arjCleanupBeforeExit = () => { engine.shutdown(); };
 async function arjRendererCloseState(target) {
   try {
     if (!target || target.isDestroyed() || target.webContents.isDestroyed()) return null;
@@ -130,6 +177,7 @@ function installCloseGuard(target) {
 }
 
 function createWindow() {
+  arjAllowClose = false; // a recreated window gets the close prompt again
   win = new BrowserWindow({
     width: 1220, height: 840, minWidth: 380, minHeight: 560,
     backgroundColor: '#0a0a0c', title: 'KernelForge',
@@ -139,8 +187,20 @@ function createWindow() {
   });
   win.removeMenu();
   win.loadFile(path.join(__dirname, 'index.html'));
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  // Only the three fixed A.R.J links may open externally; every other
+  // window-open request is denied and nothing navigates in-app.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (['https://github.com/ARJ-CODEX', 'https://github.com/ARJ-CODEX/',
+      'https://arj-apps.pages.dev', 'https://arj-apps.pages.dev/',
+      'https://arj-donate.pages.dev', 'https://arj-donate.pages.dev/'].includes(url)) {
+      shell.openExternal(url).catch(() => {});
+    }
+    return { action: 'deny' };
+  });
   win.webContents.on('will-navigate', e => e.preventDefault());
+  win.webContents.on('will-redirect', e => e.preventDefault());
+  win.webContents.on('will-attach-webview', e => e.preventDefault());
+  win.webContents.session.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
   win.on('closed', () => { win = null; });
   installCloseGuard(win);
 }
@@ -153,27 +213,40 @@ else {
   });
   app.whenReady().then(async () => {
     await loadSettings();
-    // Renderer input is never trusted: snapshot takes no arguments, export
-    // and copy generate their content in the main process from fresh data.
-    ipcMain.handle('kf:snapshot', () => engine.snapshot());
-    ipcMain.handle('kf:settings-get', () => settings);
-    ipcMain.handle('kf:settings-set', (_e, input) => saveSettings(input));
-    ipcMain.handle('kf:export', async (_e, input) => {
+    // IPC sender guard: only the main window's main frame may use any
+    // channel. Renderer input is never trusted either: snapshot takes no
+    // arguments, export and copy generate their content in the main
+    // process from fresh data.
+    const guard = handler => (event, input) => {
+      if (!win || win.isDestroyed() || event.sender !== win.webContents ||
+          !event.senderFrame || event.senderFrame !== win.webContents.mainFrame) {
+        throw new Error('Rejected IPC from an untrusted sender.');
+      }
+      return handler(input);
+    };
+    ipcMain.handle('kf:snapshot', guard(() => engine.snapshot()));
+    ipcMain.handle('kf:settings-get', guard(() => settings));
+    ipcMain.handle('kf:settings-set', guard(input => saveSettings(input)));
+    ipcMain.handle('kf:export', guard(async input => {
       const kind = input && input.kind;
       if (!['json', 'text'].includes(kind)) return { ok: false, error: 'Invalid export type.' };
-      const report = engine.buildReport(await engine.snapshot());
-      const { canceled, filePath } = await dialog.showSaveDialog(win, {
-        title: 'Export KernelForge report',
-        defaultPath: kind === 'json' ? 'kernelforge-report.json' : 'kernelforge-report.txt',
-        filters: [{ name: kind === 'json' ? 'JSON' : 'Text', extensions: [kind === 'json' ? 'json' : 'txt'] }],
-      });
-      if (canceled || !filePath) return { ok: false, canceled: true };
-      const body = kind === 'json' ? JSON.stringify(report, null, 2) + '\n' : core.buildReportText(report);
-      return writeExportVerified(filePath, body);
-    });
-    ipcMain.handle('kf:copy', async (_e, input) => {
+      if (exportInFlight) return { ok: false, error: 'An export is already in progress.' };
+      exportInFlight = true;
+      try {
+        const report = engine.buildReport(await engine.snapshot());
+        const { canceled, filePath } = await dialog.showSaveDialog(win, {
+          title: 'Export KernelForge report',
+          defaultPath: kind === 'json' ? 'kernelforge-report.json' : 'kernelforge-report.txt',
+          filters: [{ name: kind === 'json' ? 'JSON' : 'Text', extensions: [kind === 'json' ? 'json' : 'txt'] }],
+        });
+        if (canceled || !filePath) return { ok: false, canceled: true };
+        const body = kind === 'json' ? JSON.stringify(report, null, 2) + '\n' : core.buildReportText(report);
+        return await writeExportVerified(filePath, body);
+      } finally { exportInFlight = false; }
+    }));
+    ipcMain.handle('kf:copy', guard(async input => {
       const kind = input && input.kind;
-      if (!['apt-preview', 'dmesg-command'].includes(kind)) {
+      if (!['apt-preview', 'dmesg-command', 'sysctl-snippet'].includes(kind)) {
         return { ok: false, error: 'Invalid copy request.' };
       }
       // Copy-only guidance text, generated here. KernelForge never runs it.
@@ -181,18 +254,78 @@ else {
       if (kind === 'dmesg-command') text = core.DMESG_MANUAL_COMMAND;
       else {
         const snap = await engine.snapshot();
-        text = snap.cleanup.previewText;
+        text = kind === 'sysctl-snippet' ? snap.sysctlSnippet : snap.cleanup.previewText;
       }
       clipboard.writeText(text);
       return { ok: true, kind };
-    });
-    ipcMain.handle('kf:open-github', () => shell.openExternal('https://github.com/ARJ-CODEX'));
+    }));
+    // Baseline: main generates a fresh snapshot, previews it in a native
+    // confirm dialog (Cancel is the default), then writes atomically
+    // with read-back verification. Renderer supplies no data or paths.
+    const baselinePath = () => path.join(app.getPath('userData'), 'baseline.json');
+    ipcMain.handle('kf:baseline-save', guard(async () => {
+      if (baselineBusy) return { ok: false, error: 'A baseline operation is already in progress.' };
+      baselineBusy = true;
+      try {
+        const snap = await engine.snapshot();
+        const baseline = core.distillBaseline(snap);
+        const exists = await fsp.stat(baselinePath()).then(() => true, () => false);
+        const { response } = await dialog.showMessageBox(win, {
+          type: 'question', title: 'Save KernelForge baseline?',
+          message: exists ? 'Replace the saved baseline?' : 'Save a baseline snapshot?',
+          detail: `Running kernel ${baseline.release || 'not reported'}, ` +
+            `${baseline.kernels.length} installed kernel version(s), ` +
+            `${baseline.modulesAvailable ? baseline.modules.length + ' loaded module(s)' : 'module list unavailable'}. ` +
+            'Stored only on this device. Nothing on the system is changed.',
+          buttons: ['Cancel', 'Save baseline'], defaultId: 0, cancelId: 0, noLink: true,
+        });
+        if (response !== 1) return { ok: false, canceled: true };
+        await fsp.mkdir(path.dirname(baselinePath()), { recursive: true });
+        const body = JSON.stringify(baseline, null, 2) + '\n';
+        const r = await writeExportVerified(baselinePath(), body);
+        if (!r.ok) return r;
+        return { ok: true, at: baseline.at, release: baseline.release };
+      } finally { baselineBusy = false; }
+    }));
+    ipcMain.handle('kf:baseline-compare', guard(async () => {
+      if (baselineBusy) return { ok: false, error: 'A baseline operation is already in progress.' };
+      baselineBusy = true;
+      try {
+        let raw;
+        try {
+          const st = await fsp.stat(baselinePath());
+          if (st.size > 2_000_000) throw new Error('baseline file over size cap');
+          raw = await fsp.readFile(baselinePath(), 'utf8');
+        } catch (e) {
+          if (e && e.code === 'ENOENT') {
+            return { ok: false, error: 'No baseline has been saved yet. Save one first, then compare later.' };
+          }
+          return { ok: false, error: 'Baseline could not be read: ' + core.cleanText(e && e.message, 200) };
+        }
+        let parsed = null;
+        try { parsed = JSON.parse(raw); } catch {}
+        const baseline = core.validateBaseline(parsed);
+        if (!baseline) {
+          // Preserve the corrupt file for diagnosis; never claim a diff.
+          await fsp.rename(baselinePath(),
+            baselinePath() + '.corrupt-' + Date.now()).catch(() => {});
+          return { ok: false, error: 'The saved baseline was corrupt and has been preserved aside. Save a new baseline.' };
+        }
+        const diff = core.diffBaseline(baseline, await engine.snapshot());
+        if (!diff) return { ok: false, error: 'Baseline comparison failed validation.' };
+        return { ok: true, diff };
+      } finally { baselineBusy = false; }
+    }));
+    ipcMain.handle('kf:open-github', guard(async () => {
+      try { await shell.openExternal('https://github.com/ARJ-CODEX'); return { ok: true }; }
+      catch (e) { return { ok: false, error: core.cleanText(e && e.message, 200) }; }
+    }));
     createWindow();
     app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
   });
 }
-app.on('before-quit', () => engine.killAllChildren());
+app.on('before-quit', () => engine.shutdown());
 app.on('window-all-closed', () => {
-  engine.killAllChildren();
+  engine.shutdown();
   if (process.platform !== 'darwin') app.quit();
 });
