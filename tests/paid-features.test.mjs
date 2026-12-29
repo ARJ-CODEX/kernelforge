@@ -283,7 +283,7 @@ test('report text includes health, config, drift; JSON strips config entries', (
       entries: [{ name: 'CONFIG_BPF', value: 'y' }] },
     bootSpace: { available: true, freeBytes: 500, totalBytes: 1000 } };
   const report = engine.buildReport(snap);
-  assert.equal(report.version, '1.0.4');
+  assert.equal(report.version, '1.0.5');
   assert.equal(report.kernelConfig.entries, undefined);
   const text = core.buildReportText(report);
   assert.match(text, /Health and security checks/);

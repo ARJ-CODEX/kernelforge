@@ -2,7 +2,7 @@
 
 FORGE brand. Owner and author: A.R.J. Official GitHub: https://github.com/ARJ-CODEX — repository: https://github.com/ARJ-CODEX/kernelforge
 
-Owner: A.R.J. Brand: FORGE. Version 1.0.4.
+Owner: A.R.J. Brand: FORGE. Version 1.0.5.
 
 KernelForge is a read-only Ubuntu/Linux kernel inspector. It shows the running kernel, the kernels installed in `/boot`, loaded modules, curated tuning values explained in plain English, whether the kernel log is readable, and read-only old-kernel cleanup guidance. It never deletes kernels, never loads or removes modules, never writes tuning values, and never runs sudo.
 
@@ -35,14 +35,14 @@ sha256sum -c SHA256SUMS.txt
 AppImage:
 
 ```sh
-chmod +x KernelForge-1.0.4-linux-x86_64.AppImage
-./KernelForge-1.0.4-linux-x86_64.AppImage
+chmod +x KernelForge-1.0.5-linux-x86_64.AppImage
+./KernelForge-1.0.5-linux-x86_64.AppImage
 ```
 
 Debian package:
 
 ```sh
-sudo apt install ./KernelForge-1.0.4-linux-amd64.deb
+sudo apt install ./KernelForge-1.0.5-linux-amd64.deb
 ```
 
 Then launch KernelForge from the applications menu.
@@ -85,7 +85,7 @@ Proprietary A.R.J License. See `LICENSE`.
 
 KernelForge 1.0.4 for Linux x86-64 (AppImage and `.deb`, unsigned) is published by
 A.R.J at https://github.com/ARJ-CODEX/kernelforge/releases — download the
-`KernelForge-1.0.4-linux-x86_64.AppImage` or `KernelForge-1.0.4-linux-amd64.deb` asset
+`KernelForge-1.0.5-linux-x86_64.AppImage` or `KernelForge-1.0.5-linux-amd64.deb` asset
 and verify it against the release `SHA256SUMS` file before running.
 
 ## Closing the app

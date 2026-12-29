@@ -495,7 +495,7 @@ async function snapshotInner(opts) {
 }
 
 function buildReport(snap) {
-  return { app: 'KernelForge', owner: 'A.R.J', brand: 'FORGE', version: '1.0.4',
+  return { app: 'KernelForge', owner: 'A.R.J', brand: 'FORGE', version: '1.0.5',
     generatedAt: new Date(snap.at).toISOString(), hostname: snap.hostname,
     running: snap.running, procVersion: snap.procVersion, cmdline: snap.cmdline,
     kernels: snap.kernels, otherBootFiles: snap.otherBootFiles, bootBytes: snap.bootBytes,

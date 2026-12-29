@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.5 — 2026-12-29
+
+- Fixed Linux `.deb` install permissions: installed directories are now 755, files 644 and executables 755, so normal (non-root) users can launch KernelForge without "Permission denied".
+
 ## 1.0.4 — December 28, 2026
 
 - Backup boot files (.bak/.old/.dpkg-old/~) no longer appear as phantom installed kernels.

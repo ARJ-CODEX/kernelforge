@@ -68,7 +68,8 @@
         }
       ]
     },
-    "productName": "KernelForge"
+    "productName": "KernelForge",
+    "afterPack": "scripts/after-pack.js"
   },
   "description": "KernelForge: read-only Ubuntu kernel inspector with running and installed kernels, loaded modules, curated sysctl values, kernel-log access check, and old-kernel cleanup guidance.",
   "desktopName": "KernelForge",
@@ -82,10 +83,10 @@
   "private": true,
   "scripts": {
     "bench": "node tools/bench.mjs",
-    "dist:linux": "electron-builder --linux AppImage deb --x64",
+    "dist:linux": "umask 022 && electron-builder --linux AppImage deb --x64",
     "simulate": "node tests/simulate.mjs",
     "start": "electron .",
     "test": "node --test tests/*.test.mjs"
   },
-  "version": "1.0.4"
+  "version": "1.0.5"
 }

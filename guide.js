@@ -2,8 +2,8 @@
 /* KernelForge in-app guide — A.R.J. Mirrors GUIDE.md. */
 window.KERNELFORGE_GUIDE = [
   ['Install and start',
-   'AppImage: make the file executable (chmod +x KernelForge-1.0.4-linux-x86_64.AppImage), then run it. ' +
-   'Debian package: sudo apt install ./KernelForge-1.0.4-linux-amd64.deb, then launch KernelForge from the applications menu. ' +
+   'AppImage: make the file executable (chmod +x KernelForge-1.0.5-linux-x86_64.AppImage), then run it. ' +
+   'Debian package: sudo apt install ./KernelForge-1.0.5-linux-amd64.deb, then launch KernelForge from the applications menu. ' +
    'Verify downloads with sha256sum -c SHA256SUMS.txt before installing. Packages are unsigned; the checksums are the integrity check.'],
   ['Overview',
    'The running kernel release and architecture, how many kernels are installed in /boot, how many modules are loaded, ' +
